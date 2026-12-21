@@ -39,7 +39,7 @@ figure{transform:none;max-width:460px}figcaption{padding:0 4% 3%}main{margin:24p
 <ol><li>Listen before printing. These settings are designed for speech. Longest can sound robotic. Keep the original audio. Anyone with a copy can listen.</li>
 <li>Use high quality portrait printing on smooth white paper. Fit one sheet to each A4 or Letter page. Leave the four dots intact. Disable headers and footers.</li>
 <li>Lay the print flat in even light. Open this page on your phone and tap Scan with camera, or use Open photos. Take one photo per page with the normal 1× lens. Hold the phone parallel. Fill the frame, leave all four dots visible and avoid glare and shadows.</li>
-<li>Use the original full resolution photo. For a retry, crop close around the dots, straighten the image or try a 300 dpi flatbed scan. Physical print recovery is experimental. Only checksum-verified pages play.</li>
+<li>Use the original full resolution photo. For a retry, crop close around the dots, straighten the image or try a 300 dpi flatbed scan. One phone photo of a printed demo passed. Results depend on the print and camera. If your browser cannot open HEIC, use a full-resolution JPEG. Only checksum-verified pages play.</li>
 <li>Pages from the same recording assemble in any order during this visit. A different recording replaces the current set. Save before leaving. Import up to 30 minutes or record up to 10 minutes.</li></ol>
 <p>Speech uses <a href="https://github.com/rameshvarun/codec2-emscripten/tree/68e323e8659a24efe600422861c3b50b3944e1eb">Codec 2 WebAssembly</a> (LGPL 2.1). The web version fetches the codec at startup. Save the offline studio to keep a self-contained copy. <a href="https://github.com/Obsanedea/PaperGroove">Source and credits</a>.</p></details>
 <input hidden type="file" accept="audio/*" id="sound"><input hidden type="file" accept="image/*" multiple id="pics"><input hidden type="file" accept="image/*" capture="environment" id="snap">
@@ -219,12 +219,35 @@ function readPage(g,W,H,dots,squares,t){
   for(let y=0;y<=20;y++)for(let x=0;x<=16;x++){
     let u=24.5+x*20,v=24.5+y*20,[a,b]=project(u,v),[c,d]=project(u+1,v),[e,f]=project(u,v+1)
     let scale=Math.sqrt(Math.abs((c-a)*(f-b)-(d-b)*(e-a)))
-    let best=6.5,found
-    for(let p of squares){
-      let dist=Math.hypot(p[0]-a,p[1]-b)/scale,err=Math.abs(p[2]/scale-5)
-      if(err<1.35&&dist+err*2<best){found=p;best=dist+err*2}
+    points.push({scale,a,b,dx:0,dy:0,ok:false})
+  }
+  // Follow the grid from its corners. Curved paper can drift by more than
+  // half a tile from a single global perspective transform.
+  let order=points.map((_,i)=>i)
+  function dist(i){return Math.min(i%17,16-i%17)+Math.min(i/17|0,20-(i/17|0))}
+  order.sort((i,j)=>dist(i)-dist(j))
+  for(let round=0;round<3;round++)for(let i of order){
+    let p=points[i],x=i%17,y=i/17|0
+    let predictions=[]
+    for(let [u,v] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]]){
+      if(x+u<0||x+u>16||y+v<0||y+v>20)continue
+      let j=i+u+17*v,q=points[j]
+      if(!q.ok)continue
+      let r=x+2*u>=0&&x+2*u<=16?points[2*j-i]:null
+      if(r?.ok)predictions.push([2*q.dx-r.dx,2*q.dy-r.dy])
+      else predictions.push([q.dx,q.dy])
     }
-    points.push({a,b,dx:found?found[0]-a:0,dy:found?found[1]-b:0,ok:!!found})
+    let med=k=>predictions.length?predictions.map(z=>z[k]).sort((a,b)=>a-b)[predictions.length>>1]:0
+    let dx=med(0),dy=med(1),scale=p.scale
+    let score=7,found
+    for(let q of squares){
+      let size=q[2]/scale
+      if(size<3.6||size>6.6)continue
+      let err=Math.hypot(q[0]-p.a-dx,q[1]-p.b-dy)/scale+Math.abs(size-5)*1.4
+      if(err<score){score=err;found=q}
+    }
+    if(found){p.ok=true;p.dx=found[0]-p.a;p.dy=found[1]-p.b}
+    else if(!p.ok){p.dx=dx;p.dy=dy}
   }
   if(points.filter(p=>p.ok).length<150)return
   for(let pass=0;pass<2;pass++)points.forEach((p,i)=>{
@@ -236,7 +259,7 @@ function readPage(g,W,H,dots,squares,t){
     if(near.length<2)return
     let med=k=>near.map(v=>v[k]).sort((a,b)=>a-b)[near.length>>1]
     let dx=med('dx'),dy=med('dy')
-    if(!p.ok||Math.hypot(p.dx-dx,p.dy-dy)>Math.min(W,H)/310){
+    if(!p.ok||Math.hypot(p.dx-dx,p.dy-dy)>Math.min(W,H)/125){
       let good=near.filter(q=>Math.hypot(q.dx-dx,q.dy-dy)<Math.min(W,H)/290)
       if(good.length){
         p.dx=good.reduce((s,v)=>s+v.dx,0)/good.length
@@ -501,7 +524,7 @@ async function photos(files){
       book.set(p.number,p);last=p;current=p;added++
     }catch{failed++}
   }
-  if(!last)throw Error('Could not verify a voice sheet. Keep all four dots in frame, fill the photo, avoid glare and try again. For circular records use the original reader below.')
+  if(!last)throw Error('Could not verify a voice sheet. For HEIC, try exporting a full-size JPEG. Keep all four dots in frame, fill the photo, avoid glare and try again. For circular records use the original reader below.')
   show(last)
   note('Checksum passed. '+book.size+' of '+last.total+' pages ready. '+last.fixed+' bytes repaired on this page.'+(failed?' '+failed+' unrelated or unreadable photos skipped.':''))
 }
