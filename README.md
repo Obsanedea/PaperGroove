@@ -4,6 +4,20 @@
 
 [Open Voice Sheets and the phone scanner](https://obsanedea.github.io/PaperGroove/voice.html) · [Open the original circular photo records](https://obsanedea.github.io/PaperGroove/)
 
+## Regular phone cameras
+
+[Listen to the demo](https://obsanedea.github.io/PaperGroove/listen.html#demo) or open [Voice Sheets](https://obsanedea.github.io/PaperGroove/voice.html) and choose **Make a QR for phone cameras**. Print the QR beside an existing sheet, leaving the dots and white margins clear. The old square patterns still require the PaperGroove scanner. A regular camera recognizes the new QR.
+
+Point a QR-capable camera at the code, tap the link and press Play if needed. The player needs internet access. No app installation or second photo is required.
+
+- The built-in demo has a short URL to a copy included in the public player.
+- For recordings up to 25 seconds, the QR link contains compressed speech in the URL fragment. The studio automatically selects a speech rate based on duration. No recording upload is needed. Print dense codes at least 12 cm wide. Some camera apps may miss dense QR codes or truncate long links. Try the printed code before giving it away.
+- For a longer recording, save the generated audio player HTML file and publish it with a static web host you control, or use an existing public HTTPS audio link. Paste that URL in the QR maker. The code opens that address directly. The link must stay available and may be subject to the host's playback rules.
+
+Anyone who has the QR, its link or the hosted file can listen. Embedded voice links may appear in browser history or synced tabs. Only share recordings with permission.
+
+QR generation uses [Project Nayuki’s QR Code generator](https://github.com/nayuki/QR-Code-generator) under the MIT license included in the studio.
+
 ## Voice sheets • PG 02
 
 Each page carries speech in ink. A phone running the reader can reconstruct the sound from the page image. The four dots register the page. The smaller squares help the reader correct local distortion. This is an experimental format. One phone photograph of a curved print of the 20.24-second demo recovered the exact digital payload at both 3024 × 4032 and 2100 × 2800 after local HEIC conversion. This tests the scanner, not native HEIC support in every browser. If your browser cannot open the photo, export it as a full-resolution JPEG. Other devices, prints and longer recordings still need field testing.
