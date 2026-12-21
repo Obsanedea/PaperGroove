@@ -6,7 +6,7 @@
 
 ## Voice sheets • PG 02
 
-Each page carries speech in ink. A phone running the reader can reconstruct the sound from the page image. The four dots register the page. The smaller squares help the reader correct local distortion. This is an experimental format. Physical print and phone recovery still needs validation.
+Each page carries speech in ink. A phone running the reader can reconstruct the sound from the page image. The four dots register the page. The smaller squares help the reader correct local distortion. This is an experimental format. One phone photograph of a curved print of the 20.24-second demo recovered the exact digital payload at both 3024 × 4032 and 2100 × 2800 after local HEIC conversion. This tests the scanner, not native HEIC support in every browser. If your browser cannot open the photo, export it as a full-resolution JPEG. Other devices, prints and longer recordings still need field testing.
 
 | Setting | Seconds per sheet | Codec 2 mode |
 | --- | ---: | --- |
