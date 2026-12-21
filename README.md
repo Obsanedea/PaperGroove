@@ -1,6 +1,39 @@
 # PaperGroove
 
-**Print a voice. Play a photo.**
+**Print a story. Hear it again.**
+
+[Open Voice Sheets and the phone scanner](https://obsanedea.github.io/PaperGroove/voice.html) · [Open the original circular photo records](https://obsanedea.github.io/PaperGroove/)
+
+## Voice sheets • PG 02
+
+Each page carries speech in ink. A phone running the reader can reconstruct the sound from the page image. The four dots register the page. The smaller squares help the reader correct local distortion. This is an experimental format. Physical print and phone recovery still needs validation.
+
+| Setting | Seconds per sheet | Codec 2 mode |
+| --- | ---: | --- |
+| Clearer | 48 | 1300 |
+| Balanced | 90 | 700C |
+| Longest | 140 | 450 |
+
+These are speech codecs. The longest setting can sound robotic. Listen before printing. Keep the original audio separately.
+
+1. Record up to 10 minutes or import up to 30 minutes of audio under 150 MB. Device memory can limit long recordings. The studio splits longer recordings automatically.
+2. Select **Test scan** to read back the rendered pixels. Select **Print all pages** for portrait A4 or Letter. Use high quality on plain white paper and turn browser headers and footers off.
+3. Open [the scanner](https://obsanedea.github.io/PaperGroove/voice.html) on your phone. Choose **Scan with camera** or **Open photos**. Use one picture per sheet, in any order. Use the normal 1× lens in even light, keep the paper flat, fill the frame, and include all four corner dots. Avoid folds and glare. A 300 dpi flatbed scan is another option.
+4. Look for the checksum confirmation. Press play for the current page or **Play all** for a complete set. Scans are held in memory during this visit. Scanning a different recording replaces the current one.
+
+Audio and images stay in the browser. The online studio downloads pinned [Codec 2 WebAssembly files](https://github.com/rameshvarun/codec2-emscripten/tree/68e323e8659a24efe600422861c3b50b3944e1eb) from jsDelivr or GitHub. Choose **Save offline studio** after loading to preserve a self-contained reader. Anyone with the image and software can play it. Record with consent.
+
+### Technical notes
+
+The application is in `voice.html`. It stores 8 kHz speech in 40 ms frames, packing only the 52, 28 or 18 significant bits per frame. A page carries a 16-byte header, speech bits, padding and a CRC-32 in 8,030 bytes. It uses 55 interleaved Reed–Solomon (255,146) blocks. Each can correct up to 54 erroneous bytes. These limits apply per block. A readable header and valid checksum are required. Checksums do not authenticate a recording.
+
+Run `node voice-test.cjs` to check all three packing limits, block repair and synthetic camera distortions. These tests use simulated photos. For a physical test print the included 20-second demo in the web studio. A successful scan begins with a synthesized voice saying “This is Paper Groove.”
+
+Codec 2 credits and source for rebuilding the replaceable codec components are available in the [upstream build script](https://github.com/rameshvarun/codec2-emscripten/blob/68e323e8659a24efe600422861c3b50b3944e1eb/build.sh), [patch](https://github.com/rameshvarun/codec2-emscripten/blob/68e323e8659a24efe600422861c3b50b3944e1eb/codec2.patch) and [Codec 2 source tree](https://github.com/drowe67/codec2/tree/67f31bce663caef85abb5dd2df62fb996b246c05). The codec files are [LGPL 2.1](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html). In an offline copy the bundle is a JSON array of base64 strings in encoder JS, encoder WASM, decoder JS, decoder WASM order.
+
+---
+
+## Original photo records • PG 01
 
 Picture a birthday card that still sings when the website is gone. PaperGroove stores up to three seconds of sound in the black and white rings of a printable record. The center can hold a photograph.
 
