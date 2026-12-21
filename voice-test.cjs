@@ -22,6 +22,7 @@ function simulate(mode,s=4){
     let d=mode>=2?(1.12+.08*u-.04*v+(mode>=3?.038:0)*(u*u+v*v)):1
     let i=(u*d+.5)*PW,j=(v*d+.5)*PH
     if(mode>=2){i+=v*9;j-=u*9}
+    if(mode===6){j+=14*Math.sin(Math.PI*(u+.5))*(.5-v);i+=9*Math.sin((v+.5)*Math.PI)}
     if(mode>=4)i+=1.3*Math.sin(v*9)
     let black=i>=0&&i<PW&&j>=0&&j<PH&&grid[Math.floor(j)*PW+Math.floor(i)]
     if(mode>=5&&x>W*.31&&x<W*.36&&y>H*.38&&y<H*.53)black=false
@@ -37,4 +38,4 @@ function simulate(mode,s=4){
   console.log('Camera test',mode,W,H,answer?.fixed,answer?.max)
   assert.ok(answer);assert.deepEqual(answer.a,a)
 }
-for(let mode=0;mode<=5;mode++)simulate(mode)
+for(let mode=0;mode<=6;mode++)simulate(mode)
