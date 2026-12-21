@@ -1,0 +1,109 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; connect-src https://cdn.jsdelivr.net https://raw.githubusercontent.com; style-src 'unsafe-inline'; media-src blob:">
+<title>Listen · PaperGroove</title>
+<style>*{box-sizing:border-box}body{display:grid;place-items:center;min-height:100svh;background:#f6f2e8;color:#211f1c;margin:0;font:16px/1.45 system-ui}main{width:min(88%,420px);text-align:center;padding:40px 0}b{letter-spacing:-1px;font-size:24px}b:before{content:'◉ ';color:#c53810}h1{font:italic 48px/1 Georgia;letter-spacing:-2px;margin:32px 0 14px}audio{width:100%;margin:12px 0}p{color:#574f45}a{color:#a52b0b}button{display:block;margin:32px auto;width:145px;height:145px;background:#c53810;color:white;border:0;border-radius:50%;font:bold 20px system-ui;cursor:pointer}button:disabled{background:#777}small{font:12px monospace}</style>
+<main><b>PaperGroove</b><h1>A voice for you.</h1>
+<button id="toggle" disabled>Loading…</button>
+<audio id="out" controls playsinline></audio><p id="note" role="status">Opening your recording…</p>
+<a href="voice.html">Make your own</a></main>
+<script id="bundle" type="application/json">null</script>
+<script>
+const PW=368,PH=448,formats=[['1300',52,48],['700C',28,90],['450',18,140]]
+function check32(a){
+  let c=-1
+  for(let v of a){c^=v;for(let i=0;i<8;i++)c=(c>>>1)^(c&1?0xedb88320:0)}
+  return (~c)>>>0
+}
+
+async function transcode(enc,mode,bytes){
+  let factory=enc?createC2Enc:createC2Dec,result
+  let config={wasmBinary:enc?encoder:decoder,arguments:[mode,'in','out'],
+    preRun:()=>config.FS.writeFile('in',bytes),
+    postRun:()=>{result=config.FS.readFile('out')},
+    print:()=>{},printErr:()=>{}}
+  await factory(config)
+  if(!result?.length)throw Error('No speech data')
+  return result
+}
+
+const $=id=>document.getElementById(id),note=s=>$('note').textContent=s
+let encoder,decoder,assets
+const base64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0))
+function to64(buffer){
+  let text='',a=new Uint8Array(buffer)
+  for(let i=0;i<a.length;i+=8192)text+=String.fromCharCode(...a.subarray(i,i+8192))
+  return btoa(text)
+}
+async function libraries(){
+  const files=['c2enc.js','c2enc.wasm','c2dec.js','c2dec.wasm']
+  const integrity=['oBYJTO+0pLnSg3wNn1+I1jetL0qATevFr4H9IUv4F6o=','TPXkQDYlYja19EC8bf0zjZ0EmiQqO7kHVtrGikOzHv0=','XJAZ7+f476uIt/uHQ0KOL7K45AlgU5EQWvT4dXfUJGI=','JPhhG6mDZB7jWC8a0SFjaXtYITQwi7okSe7BrjCTVUc=']
+  let cached=JSON.parse($('bundle').textContent)
+  assets=cached||await Promise.all(files.map(async (file,i)=>{if(i<2)return '';
+    for(let prefix of ['https://cdn.jsdelivr.net/gh/rameshvarun/codec2-emscripten@','https://raw.githubusercontent.com/rameshvarun/codec2-emscripten/']){
+      try{
+        let r=await fetch(prefix+'68e323e8659a24efe600422861c3b50b3944e1eb/build/'+file,{integrity:'sha256-'+integrity[i],referrerPolicy:'no-referrer'})
+        if(r.ok)return to64(await r.arrayBuffer())
+      }catch{}
+    }
+    throw Error('Speech codec unavailable. Reconnect and reload, or use the saved offline studio.')
+  }))
+  for(let i of [2]){
+    let el=document.createElement('script')
+    el.textContent=new TextDecoder().decode(base64(assets[i]))
+    document.head.append(el);el.remove()
+  }
+  encoder=base64(assets[1]);decoder=base64(assets[3])
+}
+
+const playerURL='https://obsanedea.github.io/PaperGroove/listen.html'
+function compact(p){
+  const size=Math.ceil(Math.ceil(p.samples/320)*formats[p.mode][1]/8)
+  const buf=new Uint8Array(size+8),view=new DataView(buf.buffer)
+  view.setUint32(0,p.mode*0x1000000+p.samples)
+  buf.set(p.a.subarray(16,16+size),4)
+  view.setUint32(size+4,check32(buf.subarray(0,-4)))
+  return buf
+}
+function expand(buf){
+  if(buf.length<9||buf.length>1800)throw Error('Incomplete code')
+  const view=new DataView(buf.buffer,buf.byteOffset,buf.length)
+  const mode=buf[0],samples=view.getUint32(0)&0xffffff
+  if(mode>2||!samples||samples>200000||buf.length!==8+Math.ceil(Math.ceil(samples/320)*formats[mode][1]/8)||view.getUint32(buf.length-4)!==check32(buf.subarray(0,-4)))throw Error('Unreadable code')
+  const n=formats[mode][1],step=Math.ceil(n/8),bytes=new Uint8Array(Math.ceil(samples/320)*step)
+  for(let i=0,k=32;i<bytes.length;i+=step)
+    for(let j=0;j<n;j++,k++)bytes[i+(j>>3)]|=(buf[k>>3]>>(7-k%8)&1)<<(7-j%8)
+  return {mode,samples,bytes}
+}
+function linkFor(p){
+  return playerURL+'#v1.'+to64(compact(p)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
+}
+function parseLink(hash){
+  if(!/^#v1\.[A-Za-z0-9_-]{10,2000}$/.test(hash))throw Error('Invalid voice link')
+  return expand(base64(hash.slice(4).replaceAll('-','+').replaceAll('_','/')))
+}
+function wave(pcm){
+  let bytes=new Uint8Array(44+pcm.byteLength),v=new DataView(bytes.buffer)
+  for(let [i,s] of [[0,'RIFF'],[8,'WAVEfmt '],[36,'data']])bytes.set(new TextEncoder().encode(s),i)
+  for(let [i,n] of [[4,bytes.length-8],[16,16],[24,8000],[28,16000],[40,pcm.byteLength]])v.setUint32(i,n,true)
+  for(let [i,n] of [[20,1],[22,1],[32,2],[34,16]])v.setUint16(i,n,true)
+  bytes.set(pcm,44);return bytes
+}
+
+const audio=$('out'),toggle=$('toggle')
+async function start(){
+  const key=location.hash
+  const clip=key==='#demo'?expand(base64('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')):parseLink(key)
+  await libraries()
+  const raw=await transcode(false,formats[clip.mode][0],clip.bytes)
+  if(raw.length<clip.samples*2)throw Error('Short decode')
+  audio.src=URL.createObjectURL(new Blob([wave(raw.subarray(0,clip.samples*2))],{type:'audio/wav'}))
+  toggle.disabled=false;toggle.textContent='▶ Play'
+  note((clip.samples/8000).toFixed(1)+' seconds · Tap Play to listen.')
+  audio.onplaying=()=>{toggle.textContent='Ⅱ Pause';note('Playing your message')}
+  audio.onpause=()=>{toggle.textContent='▶ Play';note('Paused')}
+  audio.onended=()=>{toggle.textContent='↻ Replay';note('End of message')}
+  toggle.onclick=()=>audio.paused?audio.play().catch(()=>note('Use the audio controls below Play.')):audio.pause()
+  try{await audio.play()}catch{}
+}
+window.onhashchange=()=>location.reload()
+start().catch(e=>{toggle.textContent='Retry';toggle.disabled=false;toggle.onclick=()=>location.reload();note('Could not open this recording. Check your connection and scan the whole QR again.')})
+</script></html>
