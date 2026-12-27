@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob:; media-src blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>PaperGroove · Original audio</title>
+<style>
+*{box-sizing:border-box}body{background:#f8f5ed;color:#211f1a;font:17px/1.5 system-ui;margin:auto;width:min(1100px,91%)}
+header,footer,.row{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}header,footer{padding:22px 0;border-bottom:1px solid #c9c5ba}
+b{font:bold 27px Arial;letter-spacing:-1.5px}b:before{content:'◉';color:#da421e;margin-right:8px}
+main{display:grid;grid-template-columns:1fr 1fr;gap:6%;padding:56px 0;align-items:center}
+h1{font:700 clamp(42px,5vw,78px)/1.01 Arial;letter-spacing:-.067em;margin:20px 0}
+em{color:#ba3516;font:italic 1.05em Georgia;letter-spacing:-.05em}
+small{font:700 13px monospace;letter-spacing:.07em;text-transform:uppercase}p{margin:16px 0 22px}button,a{font:600 16px system-ui;color:inherit;cursor:pointer}
+button{padding:14px 18px;border:1px solid #ada99d;border-radius:28px;background:transparent}button:disabled{opacity:.45;cursor:default}
+button:not(:disabled):hover{box-shadow:0 0 0 2px #db4b24}.black{background:#211f1a;color:white}.accent{background:#bb3616;color:white;border-color:transparent}
+article{background:white;padding:18px;border-radius:12px;box-shadow:0 18px 60px #462b1314;min-width:0}
+#stage{background:#ece8de;min-height:270px;display:grid;place-items:center;position:relative;overflow:hidden;border-radius:5px}
+#stage img{width:100%;max-height:490px;object-fit:contain}#empty{font:italic 34px Georgia;color:#817868;padding:80px 0}
+audio{display:block;width:100%;margin:15px 0}#note{overflow-wrap:anywhere;font-size:15px;margin:14px 4px}
+[hidden]{display:none!important}footer{border-top:1px solid #c9c5ba;font-size:15px;border-bottom:none;padding-bottom:42px}.fine{font-size:15px;color:#565146}
+.row button{flex:1}#save{width:100%;margin-top:14px}
+@media(max-width:800px){main{display:flex;flex-direction:column;align-items:stretch;gap:20px;padding:28px 0}button{font-size:14px;padding:12px}header b{font-size:23px}#stage{min-height:180px}h1{font-size:clamp(40px,10.5vw,70px)}}
+</style>
+<header><b>PaperGroove</b><button id="open" class="black">Open saved PNG</button></header>
+<main><section>
+<small>03 &nbsp; / &nbsp; Digital memories</small>
+<h1>Keep the photo.<br><em>Keep the sound.</em></h1>
+<p>Choose a photo and a recording. Save them together in one PNG. Open the file here to play or download the original audio, byte for byte.</p>
+<div class="row"><button id="choose">1 &nbsp; Add photo</button><button id="import">2 &nbsp; Add audio</button></div>
+<button style="width:100%;margin-top:12px" id="record">Record here</button>
+<button class="accent" id="save" disabled>Save memory PNG ↓</button>
+<p class="fine">For an existing recording, use Add audio. Record here saves the file produced by your browser, which may use compression. Up to 32 MiB of audio. Your files stay in this browser.</p>
+</section>
+<article><div id="stage"><span id="empty">Your photo here</span><img id="cover" hidden alt="Selected memory"></div>
+<audio controls id="player" hidden preload="metadata"></audio>
+<div role="status" id="note">Have a memory already? Choose Open saved PNG.</div>
+<button id="extract" hidden>Download original audio ↓</button></article>
+</main>
+<footer><div><strong>Send the original PNG as a file.</strong> Prints, screenshots and photo apps can remove its audio. Keep backups. Anyone with the file can extract the recording, including its metadata. Share with permission.</div>
+<a href="voice.html">Print compressed speech instead →</a><span>PaperGroove · OB Solutions</span></footer>
+<input hidden type="file" id="photo" accept="image/png,image/jpeg,image/webp">
+<input hidden type="file" id="sound" accept="audio/*,.m4a,.wav,.mp3,.flac,.ogg,.aac,.opus,.webm">
+<input hidden type="file" id="png" accept="image/png,.png">
+<script>
+'use strict';
+// pgAU is an ancillary, private, unsafe-to-copy PNG chunk. The audio is never transcoded.
+const $=id=>document.getElementById(id), MiB=1048576, enc=new TextEncoder(), dec=new TextDecoder('utf-8',{fatal:true});
+const types={mp3:'audio/mpeg',m4a:'audio/mp4',wav:'audio/wav',flac:'audio/flac',ogg:'audio/ogg',aac:'audio/aac',opus:'audio/ogg',webm:'audio/webm',aiff:'audio/aiff',caf:'audio/x-caf',amr:'audio/amr'};
+function mime(name){
+ const ext=name.split('.').pop().toLowerCase();
+ if(!Object.hasOwn(types,ext))throw Error('Choose an MP3, M4A, WAV, FLAC, AAC, OGG, Opus, WebM, AIFF, AMR or CAF file.');
+ return types[ext];
+}
+function validate(name,data){
+ if(!name.includes('.')||enc.encode(name).length>512||/[\\/\u0000-\u001f\u202a-\u202e\u2066-\u2069]/.test(name))throw Error('Invalid filename.');
+ mime(name);
+ if(!data.length||data.length>32*MiB)throw Error('Choose a nonempty recording up to 32 MiB.');
+}
+const table=Uint32Array.from({length:256},(_,x)=>{
+ for(let i=0;i<8;i++)x=x&1?0xedb88320^(x>>>1):x>>>1;
+ return x>>>0;
+});
+function crc(bytes){
+ let x=-1;
+ for(let i=0;i<bytes.length;i++)x=table[(x^bytes[i])&255]^(x>>>8);
+ return (~x)>>>0;
+}
+const u32=n=>{let b=new Uint8Array(4);new DataView(b.buffer).setUint32(0,n);return b};
+const join=async parts=>new Uint8Array(await new Blob(parts).arrayBuffer());
+async function encode(image,name,data){
+ validate(name,data);
+ const n=enc.encode(name),payload=await join([enc.encode('pgAU'),'1',u32(n.length),n,data]);
+ return new Blob([image.slice(0,-12),u32(payload.length-4),payload,u32(crc(payload)),image.slice(-12)],{type:'image/png'});
+}
+function decode(bytes){
+ const bad=()=>{throw Error('Damaged or unsupported memory. Open the original PNG file.')};
+ if(![137,80,78,71,13,10,26,10].every((x,i)=>bytes[i]===x))bad();
+ const dv=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+ let result=null, idat=false;
+ for(let p=8;p+12<=bytes.length;){
+  const len=dv.getUint32(p),end=p+8+len;
+  if(end+4>bytes.length)bad();
+  const tag=dec.decode(bytes.subarray(p+4,p+8));
+  if(crc(bytes.subarray(p+4,end))!==dv.getUint32(end))bad();
+  if(p===8&&(tag!=='IHDR'||len!==13||dv.getUint32(16)*dv.getUint32(20)>16000000))bad();
+  if(result&&tag!=='IEND')bad();if(tag==='IDAT')idat=true;
+  if(tag==='pgAU'){
+   if(result||!idat||len<7||bytes[p+8]!==49)bad();
+   const size=dv.getUint32(p+9);
+   if(!size||size>512||size+5>=len)bad();
+   const name=dec.decode(bytes.subarray(p+13,p+13+size)),data=bytes.subarray(p+13+size,end);
+   validate(name,data);result={name,data,offset:p};
+  }
+  if(tag==='IEND'){
+   if(len||end+4!==bytes.length)bad();
+   if(!result)throw Error('No original audio found. Ask for the PNG as a file, not a screenshot.');
+   return result;
+  }
+  p=end+4;
+ }
+ bad();
+}
+let image=null,track=null,busy=false;
+const say=s=>$('note').textContent=s;
+function display(id,file){
+ const node=$(id);if(node.src)URL.revokeObjectURL(node.src);
+ node.src=URL.createObjectURL(file);node.hidden=false;
+}
+function show(){
+ if(image){display('cover',image);$('empty').hidden=true}
+ if(track){
+  display('player',new Blob([track.data],{type:mime(track.name)}));
+  $('extract').hidden=false;
+ }
+}
+function controls(){
+ for(const id of ['choose','open','import','extract','record'])$(id).disabled=busy;
+ $('record').disabled=busy||!navigator.mediaDevices||!window.MediaRecorder;
+ $('save').disabled=busy||!image||!track;
+}
+function saveFile(blob,name){
+ const link=document.createElement('a');link.download=name;link.href=URL.createObjectURL(blob);link.click();setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+}
+async function run(fn){
+ if(busy)return;
+ busy=true;controls();say('Checking the file…');
+ try{await fn()}catch(e){say(e.message+' Previous selections are unchanged.')}
+ finally{busy=false;controls()}
+}
+async function change(id,file){
+ if(id==='png'){
+  if(file.size>110*MiB)throw Error('PNG exceeds 110 MiB.');
+  const next=decode(new Uint8Array(await file.arrayBuffer()));
+  const bitmap=await createImageBitmap(file);bitmap.close();
+  image=file.slice(0,next.offset);
+  image=new Blob([image,file.slice(-12)],{type:'image/png'});
+  track=next;show();say('Audio checksum passed · '+track.name+' · '+track.data.length.toLocaleString()+' bytes');
+ }else if(id==='photo'){
+  if(file.size>32*MiB||!['image/png','image/jpeg','image/webp'].includes(file.type))throw Error('Choose a PNG, JPEG or WebP up to 32 MiB.');
+  const bitmap=await createImageBitmap(file),canvas=document.createElement('canvas');
+  const k=Math.min(1,3200/Math.max(bitmap.width,bitmap.height));
+  canvas.width=Math.max(1,Math.round(bitmap.width*k));canvas.height=Math.max(1,Math.round(bitmap.height*k));
+  canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
+  const next=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+  if(!next)throw Error('Could not render the photo.');
+  image=next;show();say(track?'Ready to save with '+track.name:'Photo ready. Choose your recording.');
+ }else{
+  if(file.size>32*MiB)throw Error('Audio is limited to 32 MiB.');
+  const data=new Uint8Array(await file.arrayBuffer());validate(file.name,data);
+  track={name:file.name,data};show();say(file.name+(image?' · Ready to save.':' · Choose a photo.'));
+ }
+}
+for(const [button,input] of [['choose','photo'],['import','sound'],['open','png']]){
+ $(button).onclick=()=>$(input).click();
+ $(input).onchange=e=>{const file=e.target.files[0];e.target.value='';if(file)run(()=>change(input,file))};
+}
+$('save').onclick=()=>run(async()=>{
+ const file=await encode(image,track.name,track.data);
+ const check=decode(new Uint8Array(await file.arrayBuffer()));
+ if(check.data.length!==track.data.length||check.name!==track.name||!track.data.every((v,i)=>v===check.data[i]))throw Error('Audio verification failed.');
+ saveFile(file,'PaperGroove.png');say('Verified byte for byte · '+track.name+' · Send the PNG as a file.');
+});
+$('extract').onclick=()=>saveFile(new Blob([track.data],{type:mime(track.name)}),track.name);
+$('player').onerror=()=>say('This browser cannot play the audio. Download the original file to listen in another player.');
+controls();
+let active=null;
+$('record').onclick=async()=>{
+ if(active){if(active.state==='recording')active.stop();return}
+ if(busy)return;
+ busy=true;controls();$('record').disabled=true;$('player').pause();
+ const finish=()=>{active=null;busy=false;$('record').textContent='Record here';controls()};
+ let stream;
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({audio:{autoGainControl:false,noiseSuppression:false,echoCancellation:false}});
+  const chunks=[];let length=0,failed=false;
+  const rec=new MediaRecorder(stream);
+  active=rec;
+  rec.ondataavailable=e=>{
+   chunks.push(e.data);length+=e.data.size;
+   if(length>=31*MiB&&rec.state==='recording')rec.stop();
+  };
+  rec.onerror=()=>{failed=true;stream.getTracks().forEach(t=>t.stop());finish();say('Recording failed. Try importing an audio file.')};
+  rec.onstop=()=>{
+   stream.getTracks().forEach(t=>t.stop());
+   if(failed)return;
+   finish();
+   const type=chunks[0]?.type||rec.mimeType;
+   const ext=type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm';
+   run(()=>change('sound',new File(chunks,['Recording.'+ext],{type})));
+  };
+  rec.start(1000);$('record').disabled=false;$('record').textContent='Stop recording';
+  say('Recording… Stop to use the file your browser creates.');
+ }catch{
+  stream?.getTracks().forEach(t=>t.stop());finish();say('Microphone unavailable. Import a recording or allow microphone access.');
+ }
+};
+</script>
+</html>

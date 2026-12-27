@@ -1,6 +1,16 @@
 # PaperGroove
 
-**Print a story. Hear it again.**
+**Keep the photo. Keep the sound.**
+
+[Open Digital Memories](https://obsanedea.github.io/PaperGroove/memory.html) to store an original recording in a PNG. Choose a photo and an audio file up to 32 MiB. Save the result and share it as a **file**. Open the PNG in Digital Memories to listen or download the exact audio. Save memory.html for offline use. No upload required.
+
+The photo is rendered to PNG with a maximum edge of 3200 pixels. The audio is copied intact, including any metadata. Browser recording stores the browser’s own encoded output as received. Playback depends on browser codec support. Anyone with the file can extract the sound. Keep backups and share only with permission.
+
+Prints, screenshots and image processing can remove this digital audio. The two printable formats below use lossy compression and cannot recover an original audio file exactly.
+
+### PG 03 format
+
+The private PNG chunk `pgAU` immediately precedes IEND. Its payload is ASCII 1, a big-endian 32-bit UTF-8 filename length, the filename and the complete original audio bytes. The reader checks CRCs for accidental corruption. They provide no proof of authorship. Before download, the writer reopens its output and compares every audio byte. Run `python memory-test.py` with Playwright and Chromium installed for round-trip and damage tests.
 
 [Open Voice Sheets and the phone scanner](https://obsanedea.github.io/PaperGroove/voice.html) · [Open the original circular photo records](https://obsanedea.github.io/PaperGroove/)
 
